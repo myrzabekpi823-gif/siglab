@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SigLab — Анализ алгоритмов демодуляции</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="wrap">
+
+<!-- HEADER -->
+<header>
+  <div class="logo">
+    <div class="logo-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#00e5ff" stroke-width="2">
+        <polyline points="2,12 6,4 10,18 14,8 18,16 22,12"/>
+      </svg>
+    </div>
+    <div>
+      <div class="logo-name">SIGLAB</div>
+      <div class="logo-sub">Demodulation Analysis System v2.1</div>
+    </div>
+  </div>
+  <div class="header-status">
+    <div class="status-item"><div class="dot green"></div>Симуляция активна</div>
+    <div class="status-item"><div class="dot blue"></div>AWGN канал</div>
+    <div class="snr-badge">SNR: <span id="snr-hdr">12.0</span> dB</div>
+  </div>
+</header>
+
+<!-- NAV -->
+<nav>
+  <div class="tab active" onclick="switchTab(this,'main')">Главная</div>
+  <div class="tab" onclick="switchTab(this,'ber')">BER-анализ</div>
+  <div class="tab" onclick="switchTab(this,'spectrum')">Спектр</div>
+  <div class="tab" onclick="switchTab(this,'constellation')">Созвездие</div>
+  <div class="tab" onclick="switchTab(this,'report')">Отчёт</div>
+</nav>
+
+<main>
+
+<!-- METRICS STRIP -->
+<div class="metrics-strip" id="tab-main">
+  <div class="metric-card">
+    <div class="metric-label">BER текущий</div>
+    <div class="metric-value" id="m-ber">1.2e-3</div>
+    <div class="metric-delta up" id="m-ber-d">↓ улучшение</div>
+  </div>
+  <div class="metric-card">
+    <div class="metric-label">SNR (дБ)</div>
+    <div class="metric-value" id="m-snr">12.0</div>
+    <div class="metric-delta up">↑ оптимальный</div>
+  </div>
+  <div class="metric-card">
+    <div class="metric-label">Символов обр.</div>
+    <div class="metric-value" id="m-syms">10k</div>
+    <div class="metric-delta up">✓ завершено</div>
+  </div>
+  <div class="metric-card">
+    <div class="metric-label">Алгоритм</div>
+    <div class="metric-value" id="m-alg" style="font-size:18px;margin-top:2px">BPSK</div>
+    <div class="metric-delta" style="color:var(--accent4)">когерентный</div>
+  </div>
+  <div class="metric-card">
+    <div class="metric-label">Канал</div>
+    <div class="metric-value" id="m-ch" style="font-size:18px;margin-top:2px">AWGN</div>
+    <div class="metric-delta" style="color:var(--text-dim)">активен</div>
+  </div>
+</div>
+
+<!-- ROW 1: Controls + Oscillogram -->
+<div class="row">
+  <!-- CONTROLS -->
+  <div class="panel ctrl-panel">
+    <div class="panel-head">
+      <span class="panel-title">Параметры</span>
+      <span class="panel-badge">CONFIG</span>
+    </div>
+    <div class="panel-body">
+      <div class="ctrl-group">
+        <label class="ctrl-label">Модуляция</label>
+        <div class="ctrl-row" id="mod-btns">
+          <div class="btn-sel active" onclick="selectMod(this,'BPSK')">BPSK</div>
+          <div class="btn-sel" onclick="selectMod(this,'DPSK')">DPSK</div>
+          <div class="btn-sel" onclick="selectMod(this,'QPSK')">QPSK</div>
+          <div class="btn-sel" onclick="selectMod(this,'QAM')">16-QAM</div>
+        </div>
+      </div>
+      <div class="ctrl-group">
+        <label class="ctrl-label">Алгоритм демодуляции</label>
+        <div class="ctrl-row" id="alg-btns">
+          <div class="btn-sel active" onclick="selectAlg(this,'Когерентный')">Когерентный</div>
+          <div class="btn-sel" onclick="selectAlg(this,'Некогерентный')">Некогерент.</div>
+          <div class="btn-sel" onclick="selectAlg(this,'Корреляц.')">Корреляц.</div>
+          <div class="btn-sel" onclick="selectAlg(this,'Опт.фильтр')">Опт.фильтр</div>
+        </div>
+      </div>
+      <div class="ctrl-group">
+        <label class="ctrl-label">Канал</label>
+        <div class="ctrl-row" id="ch-btns">
+          <div class="btn-sel active" onclick="selectCh(this,'AWGN')">AWGN</div>
+          <div class="btn-sel" onclick="selectCh(this,'Rayleigh')">Rayleigh</div>
+          <div class="btn-sel" onclick="selectCh(this,'Rician')">Rician</div>
+        </div>
+      </div>
+      <div class="ctrl-group">
+        <label class="ctrl-label">SNR (дБ): <span id="snr-lbl">12</span></label>
+        <div class="slider-row">
+          <input type="range" id="snr-slider" min="-5" max="30" value="12" oninput="updateSnr(this)">
+          <span class="slider-val" id="snr-v">12</span>
+        </div>
+      </div>
+      <div class="ctrl-group">
+        <label class="ctrl-label">Символов: <span id="sym-lbl">10k</span></label>
+        <div class="slider-row">
+          <input type="range" id="sym-slider" min="1" max="100" value="10" oninput="updateSym(this)">
+          <span class="slider-val" id="sym-v">10k</span>
+        </div>
+      </div>
+      <div class="ctrl-group">
+        <label class="ctrl-label">Тип помехи</label>
+        <div class="ctrl-row">
+          <div class="btn-sel active" onclick="selNoise(this)">AWGN</div>
+          <div class="btn-sel" onclick="selNoise(this)">Имп.</div>
+          <div class="btn-sel" onclick="selNoise(this)">Фазовые</div>
+        </div>
+      </div>
+      <button class="run-btn" onclick="runSim()">▶ Запустить симуляцию</button>
+      <div class="progress-bar"><div class="progress-fill" id="prog"></div></div>
+    </div>
+  </div>
+
+  <!-- OSCILLOGRAM -->
+  <div class="panel" style="flex:1">
+    <div class="panel-head">
+      <span class="panel-title">Осциллограмма сигнала</span>
+      <span class="panel-badge" id="osc-mode">BPSK · AWGN</span>
+    </div>
+    <div class="panel-body" style="padding:12px">
+      <div class="canvas-wrap" style="height:200px">
+        <canvas id="osc-canvas" height="200"></canvas>
+        <div class="canvas-label">ВХОДНОЙ СИГНАЛ + ШУМ</div>
+        <div class="canvas-val" id="osc-rms">RMS: —</div>
+      </div>
+      <div style="height:12px"></div>
+      <div class="canvas-wrap" style="height:100px">
+        <canvas id="demod-canvas" height="100"></canvas>
+        <div class="canvas-label">ДЕМОДУЛИРОВАННЫЕ БИТЫ</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ROW 2: BER curve + constellation -->
+<div class="row">
+  <!-- BER CURVE -->
+  <div class="panel" style="flex:1.4">
+    <div class="panel-head">
+      <span class="panel-title">BER vs SNR</span>
+      <span class="panel-badge">СРАВНЕНИЕ АЛГОРИТМОВ</span>
+    </div>
+    <div class="panel-body" style="padding:12px">
+      <div class="canvas-wrap" style="height:220px">
+        <canvas id="ber-canvas" height="220"></canvas>
+        <div class="canvas-label">BER (log scale)</div>
+      </div>
+      <div style="display:flex;gap:16px;margin-top:10px;flex-wrap:wrap">
+        <div style="display:flex;align-items:center;gap:6px;font-size:11px;font-family:'Share Tech Mono'">
+          <div style="width:24px;height:2px;background:#00e5ff;box-shadow:0 0 6px #00e5ff"></div> Когерентный
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;font-size:11px;font-family:'Share Tech Mono'">
+          <div style="width:24px;height:2px;background:#00ff88;box-shadow:0 0 6px #00ff88"></div> Корреляц.
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;font-size:11px;font-family:'Share Tech Mono'">
+          <div style="width:24px;height:2px;background:#ff6b35;box-shadow:0 0 6px #ff6b35"></div> Некогерентный
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;font-size:11px;font-family:'Share Tech Mono'">
+          <div style="width:24px;height:2px;background:#c084fc;box-shadow:0 0 6px #c084fc"></div> Опт.фильтр
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CONSTELLATION -->
+  <div class="panel" style="flex:1">
+    <div class="panel-head">
+      <span class="panel-title">Созвездная диаграмма</span>
+      <span class="panel-badge" id="const-mode">BPSK</span>
+    </div>
+    <div class="panel-body" style="padding:12px">
+      <div class="canvas-wrap" style="height:252px">
+        <canvas id="const-canvas" height="252"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ROW 3: Algorithm comparison table + log -->
+<div class="row">
+  <div class="panel" style="flex:1.6">
+    <div class="panel-head">
+      <span class="panel-title">Сравнение алгоритмов</span>
+      <span class="panel-badge">BER при SNR=12дБ</span>
+    </div>
+    <div class="panel-body" style="padding:0">
+      <table class="ber-table">
+        <thead>
+          <tr>
+            <th>#</th><th>Алгоритм</th><th>BER</th><th>SNR (dB)</th>
+            <th>Сложность</th><th>Производит.</th>
+          </tr>
+        </thead>
+        <tbody id="alg-table"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="panel" style="flex:1">
+    <div class="panel-head">
+      <span class="panel-title">Спектр сигнала</span>
+      <span class="panel-badge">FFT</span>
+    </div>
+    <div class="panel-body">
+      <div class="spec-bars" id="spec-bars"></div>
+      <div style="height:10px"></div>
+      <div class="panel-head" style="margin:0 -16px;margin-top:10px">
+        <span class="panel-title">Системный лог</span>
+      </div>
+      <div style="height:8px"></div>
+      <div class="log-area" id="log"></div>
+    </div>
+  </div>
+</div>
+
+</main>
+
+<footer>
+  <span>SigLab v2.1 · Информационная система демодуляции сигналов с шумовой несущей</span>
+  <span id="ts" style="color:var(--accent)"></span>
+</footer>
+</div>
+<script src="js/script.js"></script>
+</body>
+</html>
